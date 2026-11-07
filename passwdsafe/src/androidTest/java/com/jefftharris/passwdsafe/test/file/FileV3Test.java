@@ -79,6 +79,19 @@ public class FileV3Test
 
         protected abstract void doVerify(PwsFile file);
 
+        protected final void doVerifySingleRecord(@NonNull PwsFile file)
+        {
+            var testRec = getSingleRecord();
+            assertEquals(1, file.getRecordCount());
+            int idx = 0;
+            var recIter = file.getRecords();
+            while (recIter.hasNext()) {
+                assertEquals(0, idx++);
+                var rec = recIter.next();
+                verifyFields(rec, testRec);
+            }
+        }
+
         @NonNull
         protected RecInfo createRecord(@NonNull PwsFile file,
                                        String title,
@@ -192,15 +205,7 @@ public class FileV3Test
             @Override
             public void doVerify(PwsFile file)
             {
-                var testRec = getSingleRecord();
-                assertEquals(1, file.getRecordCount());
-                int idx = 0;
-                var recIter = file.getRecords();
-                while (recIter.hasNext()) {
-                    assertEquals(0, idx++);
-                    var rec = recIter.next();
-                    verifyFields(rec, testRec);
-                }
+                doVerifySingleRecord(file);
             }
         });
     }
@@ -281,15 +286,7 @@ public class FileV3Test
             @Override
             public void doVerify(PwsFile file)
             {
-                var testRec = getSingleRecord();
-                assertEquals(1, file.getRecordCount());
-                int idx = 0;
-                var recIter = file.getRecords();
-                while (recIter.hasNext()) {
-                    assertEquals(0, idx++);
-                    var rec = recIter.next();
-                    verifyFields(rec, testRec);
-                }
+                doVerifySingleRecord(file);
             }
         });
     }
