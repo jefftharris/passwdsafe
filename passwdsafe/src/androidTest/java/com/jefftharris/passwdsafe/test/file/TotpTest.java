@@ -20,6 +20,7 @@ import java.util.EnumMap;
 import java.util.Objects;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -81,10 +82,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA1)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertTrue(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA1_6, Totp.Hash.SHA1, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA1_8, Totp.Hash.SHA1, 8, totp);
             }
         }
@@ -96,10 +99,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA256)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA256, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA256_6, Totp.Hash.SHA256, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA256, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA256_8, Totp.Hash.SHA256, 8, totp);
             }
         }
@@ -111,10 +116,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA512)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA512, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA512_6, Totp.Hash.SHA512, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA512, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA512_8, Totp.Hash.SHA512, 8, totp);
             }
         }
@@ -128,6 +135,7 @@ public final class TotpTest
             try (var secretKey = createSecretKey(hash);
                  var totp = new Totp(secretKey.pass(), hash, 8, STEPS,
                                      Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 doTestTimeStep(totp);
             }
         }
@@ -248,6 +256,7 @@ public final class TotpTest
                                      pctest.timeStart());
                  var value = totp.generate(
                          new Date(pctest.timeNowSec() * 1000))) {
+                assertTrue(totp.isPwsafeCompat());
                 assertEquals(Totp.Status.OK, totp.getStatus());
                 assertNotNull(value);
                 assertEquals(pctest.value(), value.get().unprotectAsString());
@@ -264,6 +273,7 @@ public final class TotpTest
              var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1,
                                  Totp.DEFAULT_NUM_DIGITS,
                                  Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+            assertTrue(totp.isPwsafeCompat());
 
             // Hash equality
             for (var testHash : Totp.Hash.values()) {
