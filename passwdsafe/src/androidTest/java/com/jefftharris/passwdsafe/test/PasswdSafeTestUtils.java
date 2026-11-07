@@ -11,7 +11,9 @@ import android.app.Activity;
 import android.view.Gravity;
 import android.view.View;
 import androidx.annotation.NonNull;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.matcher.ViewMatchers;
 
@@ -22,6 +24,7 @@ import org.hamcrest.Matcher;
 import org.jetbrains.annotations.Contract;
 import org.junit.Assert;
 
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static androidx.test.espresso.Espresso.onView;
@@ -48,6 +51,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 import static com.jefftharris.passwdsafe.test.util.ViewActions.waitId;
 import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Test utilities for the PasswdSafe activity and its fragments
@@ -83,10 +87,39 @@ class PasswdSafeTestUtils
     public static void closeFile(@NonNull ActivityScenario<PasswdSafe> scenario,
                                  boolean forResult)
     {
+        var latch = new CountDownLatch(1);
+        switch (scenario.getState()) {
+        case DESTROYED -> latch.countDown();
+        case INITIALIZED, CREATED, STARTED, RESUMED -> scenario.onActivity(
+                activity -> activity
+                        .getLifecycle()
+                        .addObserver(new DefaultLifecycleObserver()
+                        {
+                            @Override
+                            public void onResume(@NonNull LifecycleOwner owner)
+                            {
+                                // Empty onResume to avoid odd abstract method
+                                // call error from base class
+                            }
+
+                            @Override
+                            public void onDestroy(@NonNull LifecycleOwner owner)
+                            {
+                                latch.countDown();
+                            }
+                        }));
+        }
+
         onView(withId(R.id.menu_close))
                 .check(matches(isEnabled()))
                 .perform(click());
+
+        try {
+            assertTrue(latch.await(3, TimeUnit.SECONDS));
+        } catch (InterruptedException ignored) {
+        }
         Assert.assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+
         if (forResult) {
             Assert.assertEquals(Activity.RESULT_CANCELED,
                                 scenario.getResult().getResultCode());
