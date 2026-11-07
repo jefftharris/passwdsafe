@@ -7,9 +7,10 @@
  */
 package com.jefftharris.passwdsafe.test.file;
 
+import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
-import org.jetbrains.annotations.Contract;
 import org.junit.Test;
 import org.pwsafe.lib.UUID;
 import org.pwsafe.lib.file.Owner;
@@ -44,9 +45,15 @@ import static org.junit.Assert.fail;
  */
 public class FileV3Test
 {
-    private abstract static class LoadSaveTester
+    private interface RecordFieldCreator
+    {
+        void addFields(@NonNull PwsRecord rec, @NonNull PwsFile file);
+    }
+
+    private abstract static class LoadSaveTester implements AutoCloseable
     {
         protected V3FileInfo itsFileInfo;
+        protected final TreeMap<UUID, RecInfo> itsRecs = new TreeMap<>();
 
         protected final void parseNewFileInfo(PwsFile file)
         {
@@ -71,6 +78,49 @@ public class FileV3Test
         }
 
         protected abstract void doVerify(PwsFile file);
+
+        @NonNull
+        protected RecInfo createRecord(@NonNull PwsFile file,
+                                       String title,
+                                       String password,
+                                       @Nullable
+                                       RecordFieldCreator fieldCreator)
+        {
+            var rec = file.newRecord();
+            rec.setField(new PwsStringUnicodeField(PwsFieldTypeV3.TITLE,
+                                                   title));
+            rec.setField(new PwsPasswdUnicodeField(PwsFieldTypeV3.PASSWORD,
+                                                   password, file));
+            if (fieldCreator != null) {
+                fieldCreator.addFields(rec, file);
+            }
+            var recInfo = new RecInfo(rec, title, password);
+
+            assertNotNull(recInfo.itsUuid);
+            assertFalse(itsRecs.containsKey(recInfo.itsUuid));
+            itsRecs.put(recInfo.itsUuid, recInfo);
+
+            return recInfo;
+        }
+
+        @NonNull
+        protected final RecInfo getSingleRecord()
+        {
+            var entry = itsRecs.firstEntry();
+            assertNotNull(entry);
+            var rec = entry.getValue();
+            assertNotNull(rec);
+            return rec;
+        }
+
+        @Override
+        @CallSuper
+        public void close()
+        {
+            for (var rec: itsRecs.values()) {
+                rec.close();
+            }
+        }
     }
 
     private static class RecInfo
@@ -103,6 +153,10 @@ public class FileV3Test
             assertTrue(uuid instanceof PwsUUIDField);
             return (UUID)uuid.getValue();
         }
+
+        protected void close()
+        {
+        }
     }
 
     @Test
@@ -128,25 +182,24 @@ public class FileV3Test
     {
         doTestLoadSave(new LoadSaveTester()
         {
-            RecInfo itsRec = null;
-
             @Override
             public void populate(PwsFile file)
             {
-                itsRec = createRecord(file, "rec1", "recpass1");
-                file.add(itsRec.itsRec);
+                var rec = createRecord(file, "rec1", "recpass1", null);
+                file.add(rec.itsRec);
             }
 
             @Override
             public void doVerify(PwsFile file)
             {
+                var testRec = getSingleRecord();
                 assertEquals(1, file.getRecordCount());
                 int idx = 0;
                 var recIter = file.getRecords();
                 while (recIter.hasNext()) {
                     assertEquals(0, idx++);
                     var rec = recIter.next();
-                    verifyFields(rec, itsRec);
+                    verifyFields(rec, testRec);
                 }
             }
         });
@@ -157,16 +210,14 @@ public class FileV3Test
     {
         doTestLoadSave(new LoadSaveTester()
         {
-            final TreeMap<UUID, RecInfo> itsRecs = new TreeMap<>();
-
             @Override
             public void populate(PwsFile file)
             {
                 assertTrue(itsRecs.isEmpty());
                 for (int i = 0; i < 100; ++i) {
                     var rec = createRecord(file, String.format("rec%d", i),
-                                           String.format("recpass-%d", i));
-                    itsRecs.put(rec.itsUuid, rec);
+                                           String.format("recpass-%d", i),
+                                           null);
                     file.add(rec.itsRec);
                 }
             }
@@ -198,47 +249,46 @@ public class FileV3Test
     {
         doTestLoadSave(new LoadSaveTester()
         {
-            RecInfo itsRec1 = null;
-
             @Override
             public void populate(PwsFile file)
             {
-                itsRec1 = createRecord(file, "rec1", "recpass1");
+                var recInfo = createRecord(file, "rec1", "recpass1", null);
 
-                itsRec1.itsUnknownField1 = 0xf0;
-                itsRec1.itsUnknownValue1 =
+                recInfo.itsUnknownField1 = 0xf0;
+                recInfo.itsUnknownValue1 =
                         new byte[]{0x00, 0x0f, (byte)0xf0, (byte)0xff};
-                itsRec1.itsRec.setField(
-                        new PwsUnknownField(itsRec1.itsUnknownField1,
+                recInfo.itsRec.setField(
+                        new PwsUnknownField(recInfo.itsUnknownField1,
                                             PwsFieldTypeV3.UNKNOWN,
-                                            itsRec1.itsUnknownValue1));
+                                            recInfo.itsUnknownValue1));
 
-                itsRec1.itsUnknownField2 = 0xf1;
-                itsRec1.itsUnknownValue2 =
+                recInfo.itsUnknownField2 = 0xf1;
+                recInfo.itsUnknownValue2 =
                         new byte[]{(byte)0xff, (byte)0xf1, 0x7f, 0x55,
                                    (byte)0xaa};
-                itsRec1.itsRec.setField(
-                        new PwsUnknownField(itsRec1.itsUnknownField2,
+                recInfo.itsRec.setField(
+                        new PwsUnknownField(recInfo.itsUnknownField2,
                                             PwsFieldTypeV3.UNKNOWN,
-                                            itsRec1.itsUnknownValue2));
+                                            recInfo.itsUnknownValue2));
 
                 itsFileInfo.populateUnknownHeader(0xe0,
-                                                  itsRec1.itsUnknownValue1,
+                                                  recInfo.itsUnknownValue1,
                                                   0xe1,
-                                                  itsRec1.itsUnknownValue2);
-                file.add(itsRec1.itsRec);
+                                                  recInfo.itsUnknownValue2);
+                file.add(recInfo.itsRec);
             }
 
             @Override
             public void doVerify(PwsFile file)
             {
+                var testRec = getSingleRecord();
                 assertEquals(1, file.getRecordCount());
                 int idx = 0;
                 var recIter = file.getRecords();
                 while (recIter.hasNext()) {
                     assertEquals(0, idx++);
                     var rec = recIter.next();
-                    verifyFields(rec, itsRec1);
+                    verifyFields(rec, testRec);
                 }
             }
         });
@@ -283,45 +333,52 @@ public class FileV3Test
     private void doTestLoadSave(@NonNull LoadSaveTester tester)
             throws Exception
     {
-        var saveFile = File.createTempFile("test", ".psafe3");
-        saveFile.deleteOnExit();
-        try (Owner<PwsPassword> PASSWD = PwsPassword.create("test123")) {
-            {
-                var file = createFile(saveFile, PASSWD.pass());
-                try {
-                    tester.parseNewFileInfo(file);
-                    verifyEmpty(file);
-                    tester.populate(file);
-                    tester.verify(file);
-                    file.save();
-                } finally {
-                    file.dispose();
+        try (var ignoredClosingTester = tester) {
+            var saveFile = File.createTempFile("test", ".psafe3");
+            saveFile.deleteOnExit();
+            try (Owner<PwsPassword> PASSWD = PwsPassword.create("test123")) {
+                {
+                    var file = createFile(saveFile, PASSWD.pass());
+                    try {
+                        tester.parseNewFileInfo(file);
+                        verifyEmpty(file);
+                        tester.populate(file);
+                        tester.verify(file);
+                        file.save();
+                    } finally {
+                        file.dispose();
+                    }
                 }
-            }
 
-            {
-                var file = PwsFileFactory.loadFile(saveFile.getAbsolutePath(),
-                                                   PASSWD.pass());
-                try {
-                    tester.verify(file);
-                    file.save();
-                } finally {
-                    file.dispose();
+                {
+                    var file =
+                            PwsFileFactory.loadFile(saveFile.getAbsolutePath(),
+                                                    PASSWD.pass());
+                    try {
+                        tester.verify(file);
+                        file.save();
+                    } finally {
+                        file.dispose();
+                    }
                 }
-            }
 
-            {
-                var file = PwsFileFactory.loadFile(saveFile.getAbsolutePath(),
-                                                   PASSWD.pass());
-                try {
-                    tester.verify(file);
-                } finally {
-                    file.dispose();
+                {
+                    var file =
+                            PwsFileFactory.loadFile(saveFile.getAbsolutePath(),
+                                                    PASSWD.pass());
+                    try {
+                        tester.verify(file);
+                    } finally {
+                        file.dispose();
+                    }
                 }
+            } finally {
+                assertTrue(saveFile.delete());
             }
-        } finally {
-            assertTrue(saveFile.delete());
         }
+
+        // Garbage-collect to help ensure finalizers are run for Owner
+        Runtime.getRuntime().gc();
     }
 
     private static void verifyFields(@NonNull PwsRecord rec,
@@ -400,19 +457,5 @@ public class FileV3Test
         while (recIter.hasNext()) {
             fail();
         }
-    }
-
-    @NonNull
-    @Contract("_, _, _ -> new")
-    private RecInfo createRecord(@NonNull PwsFile file,
-                                 String title,
-                                 String password)
-    {
-        var rec = file.newRecord();
-        rec.setField(new PwsStringUnicodeField(PwsFieldTypeV3.TITLE,
-                                               title));
-        rec.setField(new PwsPasswdUnicodeField(PwsFieldTypeV3.PASSWORD,
-                                               password, file));
-        return new RecInfo(rec, title, password);
     }
 }
