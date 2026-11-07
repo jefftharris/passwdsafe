@@ -11,9 +11,13 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.jefftharris.passwdsafe.file.PasswdFileData;
+import com.jefftharris.passwdsafe.file.Totp;
+
 import org.junit.Test;
 import org.pwsafe.lib.UUID;
 import org.pwsafe.lib.file.Owner;
+import org.pwsafe.lib.file.PwsField;
 import org.pwsafe.lib.file.PwsFieldTypeV3;
 import org.pwsafe.lib.file.PwsFile;
 import org.pwsafe.lib.file.PwsFileFactory;
@@ -143,6 +147,7 @@ public class FileV3Test
         final Date itsCreation;
         final String itsTitle;
         final String itsPassword;
+        final Owner<Totp> itsTotp;
         int itsUnknownField1 = -1;
         byte[] itsUnknownValue1 = null;
         int itsUnknownField2 = -1;
@@ -158,6 +163,9 @@ public class FileV3Test
             var creationDate = rec.getField(PwsFieldTypeV3.CREATION_TIME);
             assertNotNull(creationDate);
             itsCreation = (Date)creationDate.getValue();
+
+            var twoFactorKey = rec.getField(PwsFieldTypeV3.TWO_FACTOR_KEY);
+            itsTotp = PasswdFileData.getTotpFromFields(twoFactorKey);
         }
 
         protected static UUID getUuid(@NonNull PwsRecord rec)
@@ -169,6 +177,9 @@ public class FileV3Test
 
         protected void close()
         {
+            if (itsTotp != null) {
+                itsTotp.close();
+            }
         }
     }
 
@@ -245,6 +256,41 @@ public class FileV3Test
                 }
 
                 assertEquals(itsRecs.keySet(), verifyUuids);
+            }
+        });
+    }
+
+    @Test
+    public void testTotpDefaults() throws Exception
+    {
+        doTestLoadSave(new LoadSaveTester()
+        {
+            @Override
+            public void populate(PwsFile file)
+            {
+                var recInfo =
+                        createRecord(file, "rec1", "recpass1", (rec, file1) -> {
+                            PwsPasswdUnicodeField twoFactorKey =
+                                    new PwsPasswdUnicodeField(
+                                            PwsFieldTypeV3.TWO_FACTOR_KEY,
+                                            TotpTest.TEST_KEYS.get(
+                                                    Totp.Hash.SHA1), file1);
+                            rec.setField(twoFactorKey);
+
+                        });
+
+                assertNotNull(recInfo.itsTotp);
+                TotpTest.assertTotps(TotpTest.EXP_SHA1_6, Totp.Hash.SHA1,
+                                     6, recInfo.itsTotp.get());
+                assertTrue(recInfo.itsTotp.get().isPwsafeCompat());
+
+                file.add(recInfo.itsRec);
+            }
+
+            @Override
+            public void doVerify(PwsFile file)
+            {
+                doVerifySingleRecord(file);
             }
         });
     }
@@ -385,8 +431,11 @@ public class FileV3Test
         boolean titleVerified = false;
         boolean passwordVerified = false;
         boolean creationDateVerified = false;
+        boolean totpVerified = false;
         boolean unknown1Verified = false;
         boolean unknown2Verified = false;
+
+        PwsField twoFactorKeyField = null;
 
         var fieldIter = rec.getFields();
         while (fieldIter.hasNext()) {
@@ -412,6 +461,9 @@ public class FileV3Test
                 assertNotNull(info.itsCreation);
                 assertEquals(info.itsCreation, field.getValue());
                 creationDateVerified = true;
+            } else if (fieldId == PwsFieldTypeV3.TWO_FACTOR_KEY.getId()) {
+                assertTrue(field instanceof PwsPasswdUnicodeField);
+                twoFactorKeyField = field;
             } else if ((info.itsUnknownField1 != -1) &&
                        (fieldId == info.itsUnknownField1)) {
                 assertTrue(field instanceof PwsUnknownField);
@@ -435,10 +487,23 @@ public class FileV3Test
             }
         }
 
+        if (twoFactorKeyField != null) {
+            try (var totp =
+                         PasswdFileData.getTotpFromFields(twoFactorKeyField)) {
+                assertNotNull(info.itsTotp);
+                assertNotNull(totp);
+                assertEquals(info.itsTotp.get(), totp.get());
+                totpVerified = true;
+            }
+        } else if (info.itsTotp == null) {
+            totpVerified = true;
+        }
+
         assertTrue(uuidVerified);
         assertTrue(creationDateVerified);
         assertTrue(passwordVerified);
         assertTrue(titleVerified);
+        assertTrue(totpVerified);
         assertEquals(info.itsUnknownField1 != -1, unknown1Verified);
         assertEquals(info.itsUnknownField2 != -1, unknown2Verified);
     }

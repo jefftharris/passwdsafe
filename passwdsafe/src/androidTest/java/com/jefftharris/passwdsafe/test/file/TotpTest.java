@@ -34,7 +34,7 @@ public final class TotpTest
     private static final long[] TIMES =
             {59, 1111111109L, 1111111111L, 1234567890L, 2000000000L,
              20000000000L};
-    private static final String[] EXP_SHA1_6 =
+    public static final String[] EXP_SHA1_6 =
             {"287082", "081804", "050471", "005924", "279037", "353130"};
     private static final String[] EXP_SHA1_8 =
             {"94287082", "07081804", "14050471", "89005924", "69279037",
@@ -50,7 +50,7 @@ public final class TotpTest
             {"90693936", "25091201", "99943326", "93441116", "38618901",
              "47863826"};
 
-    private static final EnumMap<Totp.Hash, String> TEST_KEYS;
+    public static final EnumMap<Totp.Hash, String> TEST_KEYS;
     static {
         TEST_KEYS = new EnumMap<>(Totp.Hash.class);
         TEST_KEYS.put(Totp.Hash.SHA1, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
@@ -421,10 +421,10 @@ public final class TotpTest
         return PwsPassword.create(key.toCharArray());
     }
 
-    private static void assertTotps(@NonNull String[] expecteds,
-                                    @NonNull Totp.Hash hash,
-                                    int numDigits,
-                                    @NonNull Totp totp)
+    public static void assertTotps(@NonNull String[] expecteds,
+                                   @NonNull Totp.Hash hash,
+                                   int numDigits,
+                                   @NonNull Totp totp)
     {
         assertEquals(Totp.Status.OK, totp.getStatus());
         assertTrue(totp.getSecretKey().get().equals(TEST_KEYS.get(hash)));
