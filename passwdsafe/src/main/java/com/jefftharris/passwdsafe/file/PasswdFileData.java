@@ -498,7 +498,7 @@ public class PasswdFileData
         String twoFactorField = null;
         if (totpParam != null) {
             try (var totp = totpParam.use();
-                 var secretKey = totp.get().getSecretKey()) {
+                 var secretKey = totp.get().useSecretKey()) {
                 twoFactorField = secretKey.get().unprotectAsString();
             }
         }

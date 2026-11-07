@@ -266,7 +266,7 @@ public class PasswdSafeRecordPasswordFragment
                 case OK -> {
                     boolean isShown = totpConfig.isShown();
                     if (isShown) {
-                        try (var secretKey = totpVal.getSecretKey()) {
+                        try (var secretKey = totpVal.useSecretKey()) {
                             secretKey.get().setInto(itsTotpSecretKey);
                         }
                     } else {

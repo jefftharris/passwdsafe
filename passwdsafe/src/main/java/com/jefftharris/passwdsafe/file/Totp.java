@@ -148,7 +148,7 @@ public class Totp implements AutoCloseable
 
     @NonNull
     @CheckResult
-    public Owner<PwsPassword> getSecretKey()
+    public Owner<PwsPassword> useSecretKey()
     {
         return itsSecretKey.pass().use();
     }

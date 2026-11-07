@@ -183,7 +183,7 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
             var editTotp = itsViewModel.getEditTotp().getValue();
             if (editTotp != null) {
                 var totpVal = editTotp.get();
-                try (var secretKey = totpVal.getSecretKey()) {
+                try (var secretKey = totpVal.useSecretKey()) {
                     secretKey.get().setInto(itsSecretKey);
                 }
             } else {

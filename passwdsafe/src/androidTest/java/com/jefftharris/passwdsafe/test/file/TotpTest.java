@@ -204,7 +204,7 @@ public final class TotpTest
                                              Totp.DEFAULT_NUM_DIGITS,
                                              Totp.DEFAULT_TIME_STEP, Totp.T0);
                          var value = totp.generate(TEST_DATE);
-                         var totpSecretKey = totp.getSecretKey()) {
+                         var totpSecretKey = totp.useSecretKey()) {
 
                         assertEquals(Totp.Status.OK, totp.getStatus());
                         assertNotNull(value);
@@ -260,8 +260,10 @@ public final class TotpTest
                 assertEquals(Totp.Status.OK, totp.getStatus());
                 assertNotNull(value);
                 assertEquals(pctest.value(), value.get().unprotectAsString());
-                assertEquals(pctest.key(),
-                             totp.getSecretKey().get().unprotectAsString());
+                try (var totpSecretKey = totp.useSecretKey()) {
+                    assertEquals(pctest.key(),
+                                 totpSecretKey.get().unprotectAsString());
+                }
             }
         }
     }
@@ -427,7 +429,9 @@ public final class TotpTest
                                    @NonNull Totp totp)
     {
         assertEquals(Totp.Status.OK, totp.getStatus());
-        assertTrue(totp.getSecretKey().get().equals(TEST_KEYS.get(hash)));
+        try (var secretKey = totp.useSecretKey()) {
+            assertTrue(secretKey.get().equals(TEST_KEYS.get(hash)));
+        }
         assertEquals(hash, totp.getHash());
         assertEquals(numDigits, totp.getNumDigits());
         assertEquals(30, totp.getTimeStep());
