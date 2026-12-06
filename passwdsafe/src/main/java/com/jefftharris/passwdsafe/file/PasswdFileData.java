@@ -472,18 +472,23 @@ public class PasswdFileData
     @CheckResult
     public final Owner<Totp> getTotp(@NonNull PwsRecord rec)
     {
-        Owner<Totp> totp = null;
+        var twoFactorKey = doGetRecField(rec, PwsFieldTypeV3.TWO_FACTOR_KEY);
+        return getTotpFromFields(twoFactorKey);
+    }
 
-        PwsField field = doGetRecField(rec, PwsFieldTypeV3.TWO_FACTOR_KEY);
-        if (field instanceof PwsPasswdUnicodeField) {
-            try (var secretKey = PwsPassword.create(field.toString())) {
-                totp = new Owner<>(new Totp(secretKey.pass(), Totp.Hash.SHA1,
+    /** Get the TOTP authentication code from individual fields */
+    @Nullable
+    @CheckResult
+    public static Owner<Totp> getTotpFromFields(@Nullable PwsField twoFactorKey)
+    {
+        if (twoFactorKey instanceof PwsPasswdUnicodeField) {
+            try (var secretKey = PwsPassword.create(twoFactorKey.toString())) {
+                return new Owner<>(new Totp(secretKey.pass(), Totp.Hash.SHA1,
                                             Totp.DEFAULT_NUM_DIGITS,
                                             Totp.DEFAULT_TIME_STEP, Totp.T0));
             }
         }
-
-        return totp;
+        return null;
     }
 
     /** Set the TOTP authentication code */
@@ -493,7 +498,7 @@ public class PasswdFileData
         String twoFactorField = null;
         if (totpParam != null) {
             try (var totp = totpParam.use();
-                 var secretKey = totp.get().getSecretKey()) {
+                 var secretKey = totp.get().useSecretKey()) {
                 twoFactorField = secretKey.get().unprotectAsString();
             }
         }

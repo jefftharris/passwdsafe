@@ -148,7 +148,7 @@ public class Totp implements AutoCloseable
 
     @NonNull
     @CheckResult
-    public Owner<PwsPassword> getSecretKey()
+    public Owner<PwsPassword> useSecretKey()
     {
         return itsSecretKey.pass().use();
     }
@@ -217,6 +217,25 @@ public class Totp implements AutoCloseable
     public void close()
     {
         itsSecretKey.close();
+    }
+
+    /**
+     * Is the TOTP using the PasswordSafe compatible fields
+     */
+    public boolean isPwsafeCompat()
+    {
+        switch (itsHash) {
+        case SHA1 -> {
+        }
+        case SHA256,
+             SHA512 -> {
+            return false;
+        }
+        }
+
+        return (itsNumDigits == DEFAULT_NUM_DIGITS) &&
+               (itsTimeStep == DEFAULT_TIME_STEP) &&
+               (itsTimeStart == T0);
     }
 
     /**

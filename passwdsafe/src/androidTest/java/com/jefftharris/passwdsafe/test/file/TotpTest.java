@@ -20,6 +20,7 @@ import java.util.EnumMap;
 import java.util.Objects;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -33,7 +34,7 @@ public final class TotpTest
     private static final long[] TIMES =
             {59, 1111111109L, 1111111111L, 1234567890L, 2000000000L,
              20000000000L};
-    private static final String[] EXP_SHA1_6 =
+    public static final String[] EXP_SHA1_6 =
             {"287082", "081804", "050471", "005924", "279037", "353130"};
     private static final String[] EXP_SHA1_8 =
             {"94287082", "07081804", "14050471", "89005924", "69279037",
@@ -49,7 +50,7 @@ public final class TotpTest
             {"90693936", "25091201", "99943326", "93441116", "38618901",
              "47863826"};
 
-    private static final EnumMap<Totp.Hash, String> TEST_KEYS;
+    public static final EnumMap<Totp.Hash, String> TEST_KEYS;
     static {
         TEST_KEYS = new EnumMap<>(Totp.Hash.class);
         TEST_KEYS.put(Totp.Hash.SHA1, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
@@ -81,10 +82,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA1)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertTrue(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA1_6, Totp.Hash.SHA1, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA1_8, Totp.Hash.SHA1, 8, totp);
             }
         }
@@ -96,10 +99,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA256)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA256, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA256_6, Totp.Hash.SHA256, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA256, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA256_8, Totp.Hash.SHA256, 8, totp);
             }
         }
@@ -111,10 +116,12 @@ public final class TotpTest
         try (var secretKey = createSecretKey(Totp.Hash.SHA512)) {
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA512, 6,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA512_6, Totp.Hash.SHA512, 6, totp);
             }
             try (var totp = new Totp(secretKey.pass(), Totp.Hash.SHA512, 8,
                                      Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 assertTotps(EXP_SHA512_8, Totp.Hash.SHA512, 8, totp);
             }
         }
@@ -128,6 +135,7 @@ public final class TotpTest
             try (var secretKey = createSecretKey(hash);
                  var totp = new Totp(secretKey.pass(), hash, 8, STEPS,
                                      Totp.T0)) {
+                assertFalse(totp.isPwsafeCompat());
                 doTestTimeStep(totp);
             }
         }
@@ -196,7 +204,7 @@ public final class TotpTest
                                              Totp.DEFAULT_NUM_DIGITS,
                                              Totp.DEFAULT_TIME_STEP, Totp.T0);
                          var value = totp.generate(TEST_DATE);
-                         var totpSecretKey = totp.getSecretKey()) {
+                         var totpSecretKey = totp.useSecretKey()) {
 
                         assertEquals(Totp.Status.OK, totp.getStatus());
                         assertNotNull(value);
@@ -248,11 +256,14 @@ public final class TotpTest
                                      pctest.timeStart());
                  var value = totp.generate(
                          new Date(pctest.timeNowSec() * 1000))) {
+                assertTrue(totp.isPwsafeCompat());
                 assertEquals(Totp.Status.OK, totp.getStatus());
                 assertNotNull(value);
                 assertEquals(pctest.value(), value.get().unprotectAsString());
-                assertEquals(pctest.key(),
-                             totp.getSecretKey().get().unprotectAsString());
+                try (var totpSecretKey = totp.useSecretKey()) {
+                    assertEquals(pctest.key(),
+                                 totpSecretKey.get().unprotectAsString());
+                }
             }
         }
     }
@@ -264,6 +275,7 @@ public final class TotpTest
              var totp = new Totp(secretKey.pass(), Totp.Hash.SHA1,
                                  Totp.DEFAULT_NUM_DIGITS,
                                  Totp.DEFAULT_TIME_STEP, Totp.T0)) {
+            assertTrue(totp.isPwsafeCompat());
 
             // Hash equality
             for (var testHash : Totp.Hash.values()) {
@@ -411,13 +423,15 @@ public final class TotpTest
         return PwsPassword.create(key.toCharArray());
     }
 
-    private static void assertTotps(@NonNull String[] expecteds,
-                                    @NonNull Totp.Hash hash,
-                                    int numDigits,
-                                    @NonNull Totp totp)
+    public static void assertTotps(@NonNull String[] expecteds,
+                                   @NonNull Totp.Hash hash,
+                                   int numDigits,
+                                   @NonNull Totp totp)
     {
         assertEquals(Totp.Status.OK, totp.getStatus());
-        assertTrue(totp.getSecretKey().get().equals(TEST_KEYS.get(hash)));
+        try (var secretKey = totp.useSecretKey()) {
+            assertTrue(secretKey.get().equals(TEST_KEYS.get(hash)));
+        }
         assertEquals(hash, totp.getHash());
         assertEquals(numDigits, totp.getNumDigits());
         assertEquals(30, totp.getTimeStep());
