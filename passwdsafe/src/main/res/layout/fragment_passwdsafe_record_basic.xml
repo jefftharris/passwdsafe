@@ -174,8 +174,10 @@
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
+                    android:layout_alignParentBottom="true"
                     android:layout_alignParentTop="true"
                     android:layout_alignParentEnd="true"
+                    android:layout_centerVertical="true"
                     android:clickable="false"
                     android:indeterminate="false"
                     android:progress="0"/>
