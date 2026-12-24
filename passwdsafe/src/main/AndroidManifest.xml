@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Copyright (©) 2016-2025 Jeff Harris <jefftharris@gmail.com>
+  ~ Copyright (©) 2016-2026 Jeff Harris <jefftharris@gmail.com>
   ~ All rights reserved. Use of the code is allowed under the
   ~ Artistic License 2.0 terms, as specified in the LICENSE file
   ~ distributed with this code, or available from
@@ -57,6 +57,7 @@
         android:icon="@mipmap/ic_launcher_passwdsafe"
         android:label="@string/app_name"
         android:enableOnBackInvokedCallback="true"
+        android:hardwareAccelerated="true"
         android:theme="@style/PwsAppTheme">
         <meta-data
             android:name="com.sec.android.support.multiwindow"
@@ -257,6 +258,12 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor"
+            tools:replace="screenOrientation"
+            tools:ignore="DiscouragedApi"/>
 
         <provider
             android:name=".file.PasswdClientProvider"

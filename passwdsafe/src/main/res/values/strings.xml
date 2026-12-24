@@ -372,6 +372,11 @@
     </string>
     <string name="saved_password_invalid_biometrics_change">The saved password has become invalid due to a biometrics change.  Choose to save the password again, and open the file with the password.</string>
     <string name="saving_file">Saving %s…</string>
+    <string name="scan_authentication_qr_code" tools:ignore="MissingTranslation">Scan Authentication QR Code</string>
+    <string name="scan_qr_code" tools:ignore="MissingTranslation">Scan QR Code</string>
+    <string name="scanned_code_error" tools:ignore="MissingTranslation">Scanned code error: %s</string>
+    <string name="scanned_code_not_usable" tools:ignore="MissingTranslation">Scanned code not usable. Non-standard fields used. Hash: %s, Digits: %d, Step: %d"</string>
+    <string name="scanned_code_success" tools:ignore="MissingTranslation">Scanned code for %s (%s)</string>
     <string name="secret_key">Secret Key</string>
     <string name="security_settings">Security Settings</string>
     <string name="search">Search</string>

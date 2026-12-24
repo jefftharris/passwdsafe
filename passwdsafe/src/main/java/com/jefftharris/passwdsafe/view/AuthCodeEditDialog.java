@@ -11,6 +11,7 @@ import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,6 +20,7 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -31,11 +33,15 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.jefftharris.passwdsafe.PasswdSafeRecordTotpViewModel;
 import com.jefftharris.passwdsafe.R;
+import com.jefftharris.passwdsafe.file.ParsedOtpauthUri;
 import com.jefftharris.passwdsafe.file.Totp;
 import com.jefftharris.passwdsafe.lib.PasswdSafeUtil;
 import com.jefftharris.passwdsafe.lib.view.AbstractDialogClickListener;
 import com.jefftharris.passwdsafe.lib.view.GuiUtils;
 import com.jefftharris.passwdsafe.lib.view.TypefaceUtils;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanIntentResult;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 import org.pwsafe.lib.file.Owner;
 import org.pwsafe.lib.file.PwsPassword;
@@ -45,7 +51,8 @@ import org.pwsafe.lib.file.PwsPassword;
  * authentication code
  */
 public class AuthCodeEditDialog extends AppCompatDialogFragment
-        implements CompoundButton.OnCheckedChangeListener
+        implements CompoundButton.OnCheckedChangeListener,
+                   View.OnClickListener
 {
     private enum Result
     {
@@ -58,7 +65,9 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
 
     private PasswdSafeRecordTotpViewModel itsRecordTotpViewModel;
     private AuthCodeViewModel itsViewModel;
+    private ActivityResultLauncher<ScanOptions> itsQrcodeScanLauncher;
     private EditText itsSecretKey;
+    private TextView itsScanInfo;
     private CheckBox itsAllowDelete;
     private TextView itsWarning;
     private Validator itsValidator;
@@ -103,6 +112,8 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
                 .observe(this, this::onTotpConfigChanged);
         itsViewModel = new ViewModelProvider(this).get(AuthCodeViewModel.class);
         itsViewModel.getEditTotp().observe(this, this::onEditTotpChanged);
+        itsQrcodeScanLauncher = registerForActivityResult(new ScanContract(),
+                                                          this::onScanResult);
     }
 
     @NonNull
@@ -160,10 +171,22 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
         }
     }
 
+    @Override
+    public void onClick(@NonNull View v)
+    {
+        if (v.getId() == R.id.scan) {
+            scanAuthCode();
+        }
+    }
+
     private void createView(@NonNull View view, @NonNull Context ctx)
     {
         itsSecretKey = view.findViewById(R.id.totp_secret_key);
         TypefaceUtils.setMonospace(itsSecretKey, ctx);
+
+        var scanBtn = view.findViewById(R.id.scan);
+        scanBtn.setOnClickListener(this);
+        itsScanInfo = view.findViewById(R.id.scan_info);
 
         itsAllowDelete = view.findViewById(R.id.allow_delete);
         itsAllowDelete.setChecked(false);
@@ -174,7 +197,6 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
         setInitTotpView();
     }
 
-    @SuppressLint("SetTextI18n")
     private void setInitTotpView()
     {
         try {
@@ -189,9 +211,63 @@ public class AuthCodeEditDialog extends AppCompatDialogFragment
             } else {
                 GuiUtils.clearEditText(itsSecretKey);
             }
+            setScanInfo(null);
         } finally {
             setValidatorPaused(false);
         }
+    }
+
+    private void scanAuthCode()
+    {
+        var options = new ScanOptions();
+        options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+        options.setPrompt(getString(R.string.scan_authentication_qr_code));
+        options.setBeepEnabled(true);
+        options.setBarcodeImageEnabled(false);
+        options.setOrientationLocked(false);
+        itsQrcodeScanLauncher.launch(options);
+    }
+
+    private void onScanResult(ScanIntentResult result)
+    {
+        String resultContents = (result != null) ? result.getContents() : null;
+        PasswdSafeUtil.dbginfo(TAG, "onScanResult: %b",
+                               (resultContents != null));
+        if (resultContents == null) {
+            return;
+        }
+
+        String scanInfo;
+        try {
+            var uri = Uri.parse(resultContents);
+            try (var parsed = ParsedOtpauthUri.fromUri(uri)) {
+                PasswdSafeUtil.dbginfo(TAG, "Parsed URI: %s", parsed);
+                var parsedTotp = parsed.totp().get();
+                if (parsedTotp.isPwsafeCompat()) {
+                    scanInfo = getString(R.string.scanned_code_success,
+                                         parsed.issuerLabel(),
+                                         parsed.account());
+                    try (var parsedSecretKey = parsedTotp.useSecretKey()) {
+                        parsedSecretKey.get().setInto(itsSecretKey);
+                    }
+                } else {
+                    scanInfo = getString(R.string.scanned_code_not_usable,
+                                         parsedTotp.getHash(),
+                                         parsedTotp.getNumDigits(),
+                                         parsedTotp.getTimeStep());
+                }
+            }
+        } catch (Exception e) {
+            scanInfo = getString(R.string.scanned_code_error, e.getMessage());
+            PasswdSafeUtil.dbginfo(TAG, e, scanInfo);
+        }
+        setScanInfo(scanInfo);
+    }
+
+    private void setScanInfo(@Nullable String info)
+    {
+        itsScanInfo.setText(info);
+        GuiUtils.setVisible(itsScanInfo, info != null);
     }
 
     private void onTotpConfigChanged(

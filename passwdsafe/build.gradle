@@ -99,6 +99,8 @@ dependencies {
     implementation "com.yubico.yubikit:android:$yubikey_version"
     implementation 'com.github.tony19:logback-android:3.0.0'
 
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+
     annotationProcessor "androidx.room:room-compiler:$room_version"
 
     // Core library
