@@ -83,7 +83,7 @@ public class AboutFragment extends Fragment
                 "license-android.txt", "license-apache.txt",
                 "license-AndroidAssetStudio.txt",
                 "license-MaterialIcons.txt", "license-icons.txt",
-                "license-RobotoMono.txt");
+                "license-RobotoMono.txt", "license-xzing-android-embedded.txt");
 
         AboutUtils.updateAboutFields(rootView, licenses, getActivity());
         itsFileDetailsGroup = rootView.findViewById(R.id.file_details_group);
