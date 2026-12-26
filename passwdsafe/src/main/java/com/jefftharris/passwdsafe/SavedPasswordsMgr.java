@@ -9,7 +9,6 @@ package com.jefftharris.passwdsafe;
 
 import android.content.Context;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.security.keystore.KeyGenParameterSpec;
@@ -20,7 +19,6 @@ import android.util.Log;
 import androidx.annotation.CheckResult;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.RequiresApi;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -191,18 +189,6 @@ public final class SavedPasswordsMgr
     public void generateKey(@NonNull PasswdFileUri fileUri)
             throws InvalidAlgorithmParameterException, NoSuchAlgorithmException,
                    NoSuchProviderException, IOException
-    {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            generateKeyM(fileUri);
-        } else {
-            throw new IOException("Not supported before API 23");
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    private synchronized void generateKeyM(@NonNull PasswdFileUri fileUri)
-            throws InvalidAlgorithmParameterException, NoSuchAlgorithmException,
-            NoSuchProviderException, IOException
     {
         String keyName = getUriAlias2(fileUri.getUri());
         PasswdSafeUtil.dbginfo(TAG, "generateKey: %s, key: %s",
@@ -418,22 +404,6 @@ public final class SavedPasswordsMgr
      */
     @NonNull
     private Cipher getKeyCipher(@NonNull PasswdFileUri fileUri, boolean encrypt)
-            throws CertificateException, NoSuchAlgorithmException,
-                   KeyStoreException, IOException, UnrecoverableKeyException,
-                   NoSuchPaddingException, InvalidKeyException,
-                   InvalidAlgorithmParameterException
-    {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            return getKeyCipherM(fileUri, encrypt);
-        } else {
-            throw new IOException("Not supported before API 23");
-        }
-    }
-
-    @NonNull
-    @RequiresApi(Build.VERSION_CODES.M)
-    private Cipher getKeyCipherM(@NonNull PasswdFileUri fileUri,
-                                 boolean encrypt)
             throws CertificateException, NoSuchAlgorithmException,
                    KeyStoreException, IOException, UnrecoverableKeyException,
                    NoSuchPaddingException, InvalidKeyException,
