@@ -50,6 +50,8 @@
 *** setStorage(...);
 }
 
+-keepclassmembers public class com.jefftharris.passwdsafe.file.ParsedOtpauthUri { *; }
+
 -keepnames public class com.jefftharris.passwdsafe.file.PasswdPolicy { *; }
 -keepnames public class com.jefftharris.passwdsafe.file.PasswdPolicy$RecordPolicyStrs { *; }
 
