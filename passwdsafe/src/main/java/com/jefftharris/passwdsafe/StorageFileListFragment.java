@@ -29,7 +29,6 @@ import android.view.animation.BounceInterpolator;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.RequiresApi;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 import androidx.loader.app.LoaderManager;
@@ -54,7 +53,6 @@ import java.util.List;
  *  The StorageFileListFragment fragment allows the user to open files using
  *  the storage access framework on Kitkat and higher
  */
-@RequiresApi(19)
 public final class StorageFileListFragment extends Fragment
         implements LoaderManager.LoaderCallbacks<Cursor>,
                    View.OnClickListener,

@@ -100,6 +100,13 @@ public final class Owner<T extends AutoCloseable> implements AutoCloseable
         }
     }
 
+    @NonNull
+    @Override
+    public String toString()
+    {
+        return "Owner[item=" + itsItem + ", refcount=" + itsRefCount + "]";
+    }
+
     /**
      * Maybe pass the given object if non-null
      *
