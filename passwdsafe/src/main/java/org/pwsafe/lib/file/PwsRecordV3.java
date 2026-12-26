@@ -53,9 +53,14 @@ public class PwsRecordV3 extends PwsRecord
     public static final byte DB_FMT_MINOR_3_47 = 0x0E;
 
     /**
+     * Minor version for PasswordSafe 3.68
+     */
+    public static final byte DB_FMT_MINOR_3_68 = 0x0F;
+
+    /**
      * Minor version of the max supported database format
      */
-    public static final byte DB_FMT_MINOR_VERSION = DB_FMT_MINOR_3_47;
+    public static final byte DB_FMT_MINOR_VERSION = DB_FMT_MINOR_3_68;
 
     /**
      * Expected length of the Yubico header field
