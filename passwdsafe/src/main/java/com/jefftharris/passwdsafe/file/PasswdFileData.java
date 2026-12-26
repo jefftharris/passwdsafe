@@ -776,6 +776,10 @@ public class PasswdFileData
 
     private void setSaveHdrFields(Context context)
     {
+        // Saving will bump minimum hash iterations as needed, as set in
+        // 3.68
+        updateFormatVersion(PwsRecordV3.DB_FMT_MINOR_3_68);
+
         setHdrLastSaveApp(PasswdSafeUtil.getAppTitle(context) +
                           " " +
                           PasswdSafeUtil.getAppVersion(context));
