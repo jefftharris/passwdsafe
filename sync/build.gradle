@@ -73,18 +73,21 @@ dependencies {
     implementation('com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0') {
         exclude group: 'org.apache.httpcomponents'
     }
+
     // Dropbox
-    implementation 'com.dropbox.core:dropbox-core-sdk:7.0.0'
-    implementation 'com.dropbox.core:dropbox-android-sdk:7.0.0'
+    implementation 'com.dropbox.core:dropbox-core-sdk:8.0.2'
+    implementation 'com.dropbox.core:dropbox-android-sdk:8.0.2'
+
     // Box
     implementation('com.box:box-android-sdk:5.0.0') {
         exclude group: 'com.google.guava'
     }
+
     // OneDrive
-    implementation ('com.microsoft.identity.client:msal:8.3.1') {
+    implementation ('com.microsoft.identity.client:msal:8.7.1') {
         exclude group: 'com.microsoft.device.display'
     }
-    implementation 'com.microsoft.graph:microsoft-graph:6.63.0'
+    implementation 'com.microsoft.graph:microsoft-graph:6.76.0'
 }
 
 secrets {
