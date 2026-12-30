@@ -60,7 +60,8 @@ public class PasswdSafeOpenYubikeyFileFragmentTest
         // No tests for showing progress bar.  A custom idling resource is used
         // to wait while the testing YubikeyMgr counts down and opens the file
 
-        PasswdSafeTestUtils.validateOpenedEmptyFile(false);
+        PasswdSafeTestUtils.validateOpenedEmptyFile(
+                itsActivityRule.getScenario(), false);
         PasswdSafeTestUtils.closeFile(itsActivityRule.getScenario(), false);
     }
 

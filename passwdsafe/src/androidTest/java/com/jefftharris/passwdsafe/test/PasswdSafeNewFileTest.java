@@ -129,7 +129,7 @@ public class PasswdSafeNewFileTest
                 Assert.assertTrue(FILE.exists());
 
                 // Verify new file UI
-                PasswdSafeTestUtils.validateOpenedEmptyFile(true);
+                PasswdSafeTestUtils.validateOpenedEmptyFile(scenario, true);
                 PasswdSafeTestUtils.closeFile(scenario, true);
             }
 
@@ -151,7 +151,7 @@ public class PasswdSafeNewFileTest
                 TestUtils.clickButton(R.id.open);
 
                 // Verify open file UI
-                PasswdSafeTestUtils.validateOpenedEmptyFile(false);
+                PasswdSafeTestUtils.validateOpenedEmptyFile(scenario, false);
                 PasswdSafeTestUtils.closeFile(scenario, true);
             }
         } finally {

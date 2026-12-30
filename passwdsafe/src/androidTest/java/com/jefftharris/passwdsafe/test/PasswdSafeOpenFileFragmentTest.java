@@ -60,7 +60,8 @@ public class PasswdSafeOpenFileFragmentTest
         onView(withId(R.id.passwd_edit))
                 .perform(replaceText(TestV3FileRule.PASSWD));
         TestUtils.clickButton(R.id.open);
-        PasswdSafeTestUtils.validateOpenedEmptyFile(false);
+        PasswdSafeTestUtils.validateOpenedEmptyFile(
+                itsActivityRule.getScenario(), false);
         PasswdSafeTestUtils.closeFile(itsActivityRule.getScenario(), false);
     }
 
