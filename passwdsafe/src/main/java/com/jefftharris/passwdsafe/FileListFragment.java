@@ -25,6 +25,7 @@ import android.widget.ListView;
 import android.widget.SimpleAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.MenuProvider;
@@ -38,6 +39,7 @@ import com.jefftharris.passwdsafe.lib.PasswdSafeUtil;
 import com.jefftharris.passwdsafe.lib.Utils;
 import com.jefftharris.passwdsafe.lib.view.GuiUtils;
 import com.jefftharris.passwdsafe.util.FileComparator;
+import com.jefftharris.passwdsafe.view.LoaderManagerIdlingResource;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -119,6 +121,8 @@ public final class FileListFragment extends ListFragment
     private static final String ICON = "icon";
     private static final String MOD_DATE = "mod_date";
 
+    private static volatile LoaderManagerIdlingResource itsTestingIdleRsrc;
+
     private File itsDir;
     private final LinkedList<File> itsDirHistory = new LinkedList<>();
     private Listener itsListener;
@@ -128,8 +132,20 @@ public final class FileListFragment extends ListFragment
     {
         super.onAttach(ctx);
         itsListener = (Listener)ctx;
+        if (itsTestingIdleRsrc != null) {
+            itsTestingIdleRsrc.setLoaderManager(
+                    LoaderManager.getInstance(this));
+        }
     }
 
+    @Override
+    public void onDetach()
+    {
+        if (itsTestingIdleRsrc != null) {
+            itsTestingIdleRsrc.setLoaderManager(null);
+        }
+        super.onDetach();
+    }
 
     /* (non-Javadoc)
      * @see android.support.v4.app.ListFragment#onCreateView(android.view.LayoutInflater, android.view.ViewGroup, android.os.Bundle)
@@ -306,6 +322,16 @@ public final class FileListFragment extends ListFragment
         return true;
     }
 
+    /**
+     * Set whether the app is running while testing the Yubikey
+     */
+    @Keep
+    public static void setTesting(
+            @Nullable LoaderManagerIdlingResource idleRsrc)
+    {
+        itsTestingIdleRsrc = idleRsrc;
+    }
+
 
     /** Get the files in a directory */
     @NonNull
@@ -362,38 +388,45 @@ public final class FileListFragment extends ListFragment
     /** Update files after the loader is complete */
     private void updateFiles(List<Map<String, Object>> fileData)
     {
-        final SimpleAdapter adapter = createFilesAdapter(fileData);
+        try {
+            final SimpleAdapter adapter = createFilesAdapter(fileData);
 
-        View rootView = getView();
-        if (rootView == null) {
-            // Fragment destroyed
-            return;
-        }
-        View groupPanel = rootView.findViewById(R.id.current_group_panel);
-        TextView groupLabel = rootView.findViewById(R.id.current_group_label);
-        TextView emptyLabel = rootView.findViewById(android.R.id.empty);
-        if (itsDir == null) {
-            groupPanel.setVisibility(View.GONE);
-            groupLabel.setText("");
-            emptyLabel.setText(R.string.ext_storage_not_mounted);
-        } else {
-            groupPanel.setVisibility(View.VISIBLE);
-            groupLabel.setText(itsDir.toString());
-            emptyLabel.setText(R.string.no_files);
-        }
+            View rootView = getView();
+            if (rootView == null) {
+                // Fragment destroyed
+                return;
+            }
+            View groupPanel = rootView.findViewById(R.id.current_group_panel);
+            TextView groupLabel =
+                    rootView.findViewById(R.id.current_group_label);
+            TextView emptyLabel = rootView.findViewById(android.R.id.empty);
+            if (itsDir == null) {
+                groupPanel.setVisibility(View.GONE);
+                groupLabel.setText("");
+                emptyLabel.setText(R.string.ext_storage_not_mounted);
+            } else {
+                groupPanel.setVisibility(View.VISIBLE);
+                groupLabel.setText(itsDir.toString());
+                emptyLabel.setText(R.string.no_files);
+            }
 
-        setListAdapter(adapter);
+            setListAdapter(adapter);
 
-        // Open the default file
-        if (itsListener.canOpenDefaultFile() && getListAdapter() != null) {
-            Activity act = requireActivity();
-            PasswdSafeApp app = (PasswdSafeApp)act.getApplication();
-            if (app.checkOpenDefault()) {
-                SharedPreferences prefs = Preferences.getSharedPrefs(act);
-                Uri defFile = Preferences.getDefFilePref(prefs);
-                if (defFile != null) {
-                    itsListener.openFile(defFile, null);
+            // Open the default file
+            if (itsListener.canOpenDefaultFile() && getListAdapter() != null) {
+                Activity act = requireActivity();
+                PasswdSafeApp app = (PasswdSafeApp)act.getApplication();
+                if (app.checkOpenDefault()) {
+                    SharedPreferences prefs = Preferences.getSharedPrefs(act);
+                    Uri defFile = Preferences.getDefFilePref(prefs);
+                    if (defFile != null) {
+                        itsListener.openFile(defFile, null);
+                    }
                 }
+            }
+        } finally {
+            if (itsTestingIdleRsrc != null) {
+                itsTestingIdleRsrc.loadFinished();
             }
         }
     }

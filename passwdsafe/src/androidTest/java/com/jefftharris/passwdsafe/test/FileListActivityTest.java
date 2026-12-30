@@ -35,6 +35,7 @@ import com.jefftharris.passwdsafe.lib.ApiCompat;
 import com.jefftharris.passwdsafe.lib.DocumentsContractCompat;
 import com.jefftharris.passwdsafe.lib.DynamicPermissionMgr;
 import com.jefftharris.passwdsafe.lib.PasswdSafeUtil;
+import com.jefftharris.passwdsafe.test.util.FileListTestingRule;
 import com.jefftharris.passwdsafe.test.util.SetCheckedViewAction;
 import com.jefftharris.passwdsafe.test.util.TestModeRule;
 
@@ -132,6 +133,10 @@ public class FileListActivityTest
 
     @Rule(order=2)
     public TestModeRule itsTestMode = new TestModeRule();
+
+    @Rule(order=2)
+    public FileListTestingRule itsFileListTestingRule =
+            new FileListTestingRule();
 
     @Rule(order=3)
     public IntentsRule itsIntentsRule = new IntentsRule();
