@@ -1,5 +1,5 @@
 /*
- * Copyright (©) 2017-2024 Jeff Harris <jefftharris@gmail.com>
+ * Copyright (©) 2017-2027 Jeff Harris <jefftharris@gmail.com>
  * All rights reserved. Use of the code is allowed under the
  * Artistic License 2.0 terms, as specified in the LICENSE file
  * distributed with this code, or available from
@@ -12,9 +12,13 @@ import android.content.Intent;
 import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
 
 import java.io.File;
 
@@ -24,11 +28,33 @@ import java.io.File;
  */
 public interface Provider
 {
+    /**
+     * Listener interface for providers to access the currently created main
+     * activity
+     */
+    interface ActivityListener
+    {
+        /** Add a lifecycle observer to the activity */
+        void addLifecycleObserver(@NonNull DefaultLifecycleObserver observer);
+
+        /** Register for a launched activity result */
+        @NonNull
+        <I, O> ActivityResultLauncher<I> registerForActivityResult(
+                @NonNull ActivityResultContract<I, O> contract,
+                @NonNull ActivityResultCallback<O> callback);
+
+        /** Start the new account task after finishing linking to an account */
+        void startNewAccountTask(@NonNull NewAccountTask<?> newTask);
+    }
+
     /** Initialize the provider */
     void init(@Nullable DbProvider dbProvider);
 
     /** Finalize the provider */
     void fini();
+
+    /** Notification that the main activity is created */
+    void onActCreated(@NonNull ActivityListener act);
 
     /** Resume the provider in the main activity */
     void onResume();
