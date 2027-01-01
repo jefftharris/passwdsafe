@@ -217,13 +217,6 @@ public class MainActivity extends AppCompatActivity
                     getAccountLinkUri(ActivityRequest.BOX_AUTH));
             break;
         }
-        case ActivityRequest.GDRIVE_PLAY_LINK:
-        case ActivityRequest.GDRIVE_PLAY_LINK_PERMS: {
-            itsNewAccountTask = getGDrivePlayProvider().finishAccountLink(
-                    this, requestCode, resultCode, data,
-                    getAccountLinkUri(requestCode));
-            break;
-        }
         case ActivityRequest.GDRIVE_PLAY_SERVICES_ERROR: {
             break;
         }
@@ -322,7 +315,7 @@ public class MainActivity extends AppCompatActivity
             onDropboxChoose(null);
             return true;
         } else if (itemId == R.id.menu_add_google_drive) {
-            onGdriveChoose(null);
+            onGdriveChoose();
             return true;
         } else if (itemId == R.id.menu_add_onedrive) {
             onOnedriveChoose(null);
@@ -343,14 +336,11 @@ public class MainActivity extends AppCompatActivity
 
 
     /** Handler to choose a Google Drive account */
-    private void onGdriveChoose(Uri currProviderUri)
+    private void onGdriveChoose()
     {
         Provider driveProvider = getGDrivePlayProvider();
         try {
-            driveProvider.startAccountLink(this,
-                                           ActivityRequest.GDRIVE_PLAY_LINK);
-            itsAccountLinkUris.put(ActivityRequest.GDRIVE_PLAY_LINK,
-                                   currProviderUri);
+            driveProvider.startAccountLink(this, -1);
         } catch (Exception e) {
             Log.e(TAG, "onGDrivePlayChoose failed", e);
             driveProvider.unlinkAccount();
@@ -481,7 +471,7 @@ public class MainActivity extends AppCompatActivity
         } else {
             switch (type) {
             case GDRIVE: {
-                onGdriveChoose(providerUri);
+                onGdriveChoose();
                 break;
             }
             case DROPBOX: {

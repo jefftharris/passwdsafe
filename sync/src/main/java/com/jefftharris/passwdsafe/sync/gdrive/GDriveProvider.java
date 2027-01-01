@@ -1,5 +1,5 @@
 /*
- * Copyright (©) 2017-2025 Jeff Harris <jefftharris@gmail.com>
+ * Copyright (©) 2017-2027 Jeff Harris <jefftharris@gmail.com>
  * All rights reserved. Use of the code is allowed under the
  * Artistic License 2.0 terms, as specified in the LICENSE file
  * distributed with this code, or available from
@@ -8,9 +8,7 @@
 package com.jefftharris.passwdsafe.sync.gdrive;
 
 import android.accounts.Account;
-import android.accounts.AccountManager;
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -22,21 +20,33 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.gms.auth.GoogleAuthException;
 import com.google.android.gms.auth.GoogleAuthUtil;
 import com.google.android.gms.auth.UserRecoverableAuthException;
 import com.google.android.gms.auth.UserRecoverableNotifiedException;
-import com.google.android.gms.auth.api.signin.GoogleSignIn;
-import com.google.android.gms.auth.api.signin.GoogleSignInClient;
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest;
 import com.google.android.gms.common.AccountPicker;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
-import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.TaskExecutors;
 import com.google.api.client.googleapis.extensions.android.accounts.GoogleAccountManager;
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential;
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAuthIOException;
@@ -53,7 +63,6 @@ import com.jefftharris.passwdsafe.lib.ObjectHolder;
 import com.jefftharris.passwdsafe.lib.PasswdSafeContract;
 import com.jefftharris.passwdsafe.lib.PasswdSafeUtil;
 import com.jefftharris.passwdsafe.lib.ProviderType;
-import com.jefftharris.passwdsafe.sync.ActivityRequest;
 import com.jefftharris.passwdsafe.sync.R;
 import com.jefftharris.passwdsafe.sync.SyncApp;
 import com.jefftharris.passwdsafe.sync.SyncUpdateHandler;
@@ -62,6 +71,7 @@ import com.jefftharris.passwdsafe.sync.lib.DbProvider;
 import com.jefftharris.passwdsafe.sync.lib.NewAccountTask;
 import com.jefftharris.passwdsafe.sync.lib.NotifUtils;
 import com.jefftharris.passwdsafe.sync.lib.Preferences;
+import com.jefftharris.passwdsafe.sync.lib.SelectAccountActResultContract;
 import com.jefftharris.passwdsafe.sync.lib.SyncConnectivityResult;
 import com.jefftharris.passwdsafe.sync.lib.SyncDb;
 import com.jefftharris.passwdsafe.sync.lib.SyncLogRecord;
@@ -71,6 +81,9 @@ import org.jetbrains.annotations.Contract;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Executor;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * The GDriveProvider class encapsulates Google Drive
@@ -93,11 +106,14 @@ public class GDriveProvider extends AbstractSyncTimerProvider
     private static final HttpTransport HTTP_TRANSPORT = new NetHttpTransport();
     private static final JsonFactory JSON_FACTORY =
             GsonFactory.getDefaultInstance();
+    private static final Executor TASK_COMPLETION_EXECUTOR =
+            TaskExecutors.MAIN_THREAD;
 
     private static final String TAG = "GDriveProvider";
 
     private String itsAccountName;
     private String itsPendingAccountName;
+    private ActivityFields itsActFields;
 
     /** Constructor */
     public GDriveProvider(Context ctx)
@@ -115,6 +131,11 @@ public class GDriveProvider extends AbstractSyncTimerProvider
         checkMigrationWithAcct(migration, dbProvider);
     }
 
+    @Override
+    public void onActCreated(@NonNull ActivityListener act)
+    {
+        itsActFields = new ActivityFields(act);
+    }
 
     @Override
     public void startAccountLink(FragmentActivity activity, int requestCode)
@@ -137,10 +158,10 @@ public class GDriveProvider extends AbstractSyncTimerProvider
                         List.of(GoogleAuthUtil.GOOGLE_ACCOUNT_TYPE))
                 .setAlwaysShowAccountPicker(alwaysPrompt)
                 .build();
-        Intent intent = AccountPicker.newChooseAccountIntent(accountOptions);
         try {
-            activity.startActivityForResult(intent, requestCode);
-        } catch (ActivityNotFoundException e) {
+            requireNonNull(itsActFields).itsSelectAcctLauncher.launch(
+                    accountOptions);
+        } catch (Exception e) {
             String msg = getContext().getString(
                     R.string.google_acct_not_available);
             PasswdSafeUtil.showError(msg, TAG, e, new ActContext(activity));
@@ -156,58 +177,6 @@ public class GDriveProvider extends AbstractSyncTimerProvider
                       Intent activityData,
                       Uri acctProviderUri)
     {
-        if (activityResult != Activity.RESULT_OK) {
-            return null;
-        }
-
-        switch (activityRequestCode) {
-        case ActivityRequest.GDRIVE_PLAY_LINK: {
-            if (activityData == null) {
-                return null;
-            }
-            Bundle b = activityData.getExtras();
-            String accountName = (b != null) ?
-                    b.getString(AccountManager.KEY_ACCOUNT_NAME) : null;
-            Log.i(TAG, "Selected initial account: " + accountName);
-            if (TextUtils.isEmpty(accountName)) {
-                return null;
-            }
-
-            itsPendingAccountName = accountName;
-
-            try {
-                Intent intent = getSigninClient(accountName, activity)
-                        .getSignInIntent();
-                activity.startActivityForResult(
-                        intent, ActivityRequest.GDRIVE_PLAY_LINK_PERMS);
-            } catch (ActivityNotFoundException e) {
-                String msg = getContext().getString(
-                        R.string.google_acct_not_available);
-                PasswdSafeUtil.showError(msg, TAG, e, new ActContext(activity));
-            }
-            return null;
-        }
-        case ActivityRequest.GDRIVE_PLAY_LINK_PERMS: {
-            String accountName = itsPendingAccountName;
-            itsPendingAccountName = null;
-            Log.i(TAG, "Selected account: " + accountName);
-            if (TextUtils.isEmpty(accountName)) {
-                return null;
-            }
-
-            // Re-authorization, don't trigger a new account
-            if (TextUtils.equals(accountName, itsAccountName)) {
-                requestSync(false);
-                return null;
-            }
-
-            setAcctName(accountName);
-            updateAcct();
-            return new NewAccountTask<>(acctProviderUri, accountName,
-                                        this, false, getContext(), TAG);
-        }
-        }
-
         return null;
     }
 
@@ -226,12 +195,7 @@ public class GDriveProvider extends AbstractSyncTimerProvider
                 PasswdSafeUtil.dbginfo(TAG, "Remove token for %s", acct.name);
                 GoogleAuthUtil.clearToken(ctx, token);
 
-                GoogleSignInClient client = getSigninClient(acct.name, ctx);
-                Task<Void> task = client.revokeAccess();
-                task.addOnCompleteListener(
-                        task1 -> PasswdSafeUtil.dbginfo(TAG,
-                                                        "Revoke complete"));
-
+                revokeAccessForUnlinkAsync(acct);
             } catch (Exception e) {
                 PasswdSafeUtil.dbginfo(TAG, e, "No auth token for %s",
                                        acct.name);
@@ -309,6 +273,140 @@ public class GDriveProvider extends AbstractSyncTimerProvider
             sync.sync();
             return sync.getSyncState();
         });
+    }
+
+    private void onSelectAcctActivityComplete(@Nullable String accountName)
+    {
+        Log.i(TAG, "Selected initial account: " + accountName);
+        if (TextUtils.isEmpty(accountName)) {
+            return;
+        }
+
+        itsPendingAccountName = accountName;
+        startAuthorization();
+    }
+
+    private void startAuthorization()
+    {
+        var authRequest = AuthorizationRequest.builder()
+                .setRequestedScopes(createScopes())
+                .setAccount(getAccount(itsPendingAccountName))
+                .build();
+
+        Identity.getAuthorizationClient(getContext())
+                .authorize(authRequest)
+                .addOnSuccessListener(this::onAuthorizationSuccess)
+                .addOnFailureListener(
+                        e -> Log.e(TAG, "Authorization failure", e));
+    }
+
+    private void onAuthorizationSuccess(@NonNull AuthorizationResult authResult)
+    {
+        PasswdSafeUtil.dbginfo(TAG, "Authorization resolution: %b",
+                               authResult.hasResolution());
+        if (authResult.hasResolution()) {
+            var pendingIntent = authResult.getPendingIntent();
+            if (pendingIntent == null) {
+                Log.e(TAG, "No authorization resolution intent");
+                return;
+            }
+
+            if (itsActFields != null) {
+                itsActFields.itsAuthorizeLauncher.launch(
+                        new IntentSenderRequest.Builder(
+                                pendingIntent.getIntentSender()).build());
+            }
+        } else {
+            PasswdSafeUtil.dbginfo(TAG, "Already authenticated");
+            authorizationComplete();
+        }
+    }
+
+    private void onAuthorizationActivityComplete(
+            @NonNull ActivityResult activityResult)
+    {
+        if (activityResult.getResultCode() != Activity.RESULT_OK) {
+            return;
+        }
+
+        try {
+            var authResult =
+                    Identity.getAuthorizationClient(getContext())
+                            .getAuthorizationResultFromIntent(
+                                    activityResult.getData());
+            PasswdSafeUtil.dbginfo(TAG, "Authorization success scopes: %s",
+                                   authResult.getGrantedScopes());
+            authorizationComplete();
+        } catch (ApiException e) {
+            Log.e(TAG, "Authorization activity result failure", e);
+        }
+    }
+
+    private void authorizationComplete()
+    {
+        String accountName = itsPendingAccountName;
+        itsPendingAccountName = null;
+        Log.i(TAG, "Selected account: " + accountName);
+        if (TextUtils.isEmpty(accountName) || (itsActFields == null)) {
+            return;
+        }
+
+        // Re-authorization, don't trigger a new account
+        if (TextUtils.equals(accountName, itsAccountName)) {
+            requestSync(false);
+            return;
+        }
+
+        setAcctName(accountName);
+        updateAcct();
+
+        itsActFields.itsActivity.startNewAccountTask(
+                new NewAccountTask<>(null, accountName, this, false,
+                                     getContext(), TAG));
+    }
+
+    private void revokeAccessForUnlinkAsync(Account acct)
+    {
+        var revokeRequest = RevokeAccessRequest.builder()
+                .setAccount(acct)
+                .setScopes(createScopes())
+                .build();
+        Identity.getAuthorizationClient(getContext())
+                .revokeAccess(revokeRequest)
+                .addOnSuccessListener(
+                        result -> PasswdSafeUtil.dbginfo(
+                                TAG, "Revoke complete"))
+                .addOnFailureListener(
+                        e -> Log.e(TAG, "Revocation failure", e))
+                .continueWith(TASK_COMPLETION_EXECUTOR, task -> {
+                    clearCredentialsForUnlinkAsync();
+                    //noinspection ReturnOfNull
+                    return null;
+                });
+    }
+
+    private void clearCredentialsForUnlinkAsync()
+    {
+        var clearRequest = new ClearCredentialStateRequest();
+        var credmgr = CredentialManager.create(getContext());
+        final var clearCb =
+                new CredentialManagerCallback<Void, ClearCredentialException>()
+                {
+                    @Override
+                    public void onResult(Void unused)
+                    {
+                        PasswdSafeUtil.dbginfo(TAG, "Clear credential success");
+                    }
+
+                    @Override
+                    public void onError(@NonNull ClearCredentialException e)
+                    {
+                        PasswdSafeUtil.dbginfo(TAG, e,
+                                               "Clear credential failed");
+                    }
+                };
+        credmgr.clearCredentialStateAsync(clearRequest, null,
+                                          TASK_COMPLETION_EXECUTOR, clearCb);
     }
 
     /**
@@ -473,20 +571,6 @@ public class GDriveProvider extends AbstractSyncTimerProvider
         }
     }
 
-    /**
-     * Get the sign-in client
-     */
-    @NonNull
-    private static GoogleSignInClient getSigninClient(String accountName,
-                                                      Context ctx)
-    {
-        GoogleSignInOptions.Builder builder =
-                new GoogleSignInOptions.Builder();
-        builder.requestScopes(new Scope(DriveScopes.DRIVE_FILE));
-        builder.setAccountName(accountName);
-        return GoogleSignIn.getClient(ctx, builder.build());
-    }
-
     /** Get the Google account credential */
     @NonNull
     @Contract("_ -> new")
@@ -499,7 +583,7 @@ public class GDriveProvider extends AbstractSyncTimerProvider
     }
 
     /**
-     * Retrieve a authorized service object to send requests to the Google
+     * Retrieve an authorized service object to send requests to the Google
      * Drive API. On failure to retrieve an access token, a notification is
      * sent to the user requesting that authorization be granted for the
      * {@code https://www.googleapis.com/auth/drive} scope.
@@ -541,5 +625,43 @@ public class GDriveProvider extends AbstractSyncTimerProvider
             Log.e(TAG, "Token exception", e);
         }
         return new Pair<>(drive, token);
+    }
+
+    @NonNull
+    private static List<Scope> createScopes()
+    {
+        return Collections.singletonList(new Scope(DriveScopes.DRIVE_FILE));
+    }
+
+    /**
+     * Provider fields present while the main activity is created
+     */
+    private final class ActivityFields implements DefaultLifecycleObserver
+    {
+        private final ActivityResultLauncher<AccountPicker.AccountChooserOptions>
+                itsSelectAcctLauncher;
+        private final ActivityResultLauncher<IntentSenderRequest>
+                itsAuthorizeLauncher;
+        private final ActivityListener itsActivity;
+
+        private ActivityFields(@NonNull ActivityListener act)
+        {
+            itsActivity = act;
+            itsSelectAcctLauncher = act.registerForActivityResult(
+                    new SelectAccountActResultContract(),
+                    GDriveProvider.this::onSelectAcctActivityComplete);
+            itsAuthorizeLauncher = act.registerForActivityResult(
+                    new ActivityResultContracts.StartIntentSenderForResult(),
+                    GDriveProvider.this::onAuthorizationActivityComplete);
+
+            act.addLifecycleObserver(this);
+        }
+
+        @Override
+        public void onDestroy(@NonNull LifecycleOwner owner)
+        {
+            PasswdSafeUtil.dbginfo(TAG, "ActivityFields.onDestroy");
+            itsActFields = null;
+        }
     }
 }

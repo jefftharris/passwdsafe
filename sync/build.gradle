@@ -1,5 +1,5 @@
 /*
- * Copyright (©) 2017-2026 Jeff Harris <jefftharris@gmail.com>
+ * Copyright (©) 2017-2027 Jeff Harris <jefftharris@gmail.com>
  * All rights reserved. Use of the code is allowed under the
  * Artistic License 2.0 terms, as specified in the LICENSE file
  * distributed with this code, or available from
@@ -65,9 +65,14 @@ dependencies {
         exclude group: 'com.google.guava', module: 'listenablefuture'
     }
 
-    implementation 'com.google.android.gms:play-services-auth:21.5.1'
     // Google Drive
-    implementation('com.google.api-client:google-api-client-android:2.9.0') {
+    //noinspection LoginCredentials
+    implementation "androidx.credentials:credentials:1.7.0-alpha03"
+    //noinspection LoginCredentials
+    implementation "androidx.credentials:credentials-play-services-auth:1.7.0-alpha03"
+    //noinspection LoginCredentials
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
+    implementation('com.google.api-client:google-api-client-android:2.9.4') {
         exclude group: 'org.apache.httpcomponents'
     }
     implementation('com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0') {
