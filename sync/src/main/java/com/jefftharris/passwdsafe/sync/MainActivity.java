@@ -1,5 +1,5 @@
 /*
- * Copyright (©) 2016-2025 Jeff Harris <jefftharris@gmail.com>
+ * Copyright (©) 2016-2027 Jeff Harris <jefftharris@gmail.com>
  * All rights reserved. Use of the code is allowed under the
  * Artistic License 2.0 terms, as specified in the LICENSE file
  * distributed with this code, or available from
@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.DialogFragment;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.loader.app.LoaderManager;
 import androidx.loader.app.LoaderManager.LoaderCallbacks;
 import androidx.loader.content.Loader;
@@ -61,6 +62,7 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity
         implements LoaderCallbacks<Cursor>,
                    MainActivityProviderOps,
+                   Provider.ActivityListener,
                    SyncUpdateHandler,
                    AccountUpdateTask.Listener,
                    View.OnClickListener
@@ -132,6 +134,10 @@ public class MainActivity extends AppCompatActivity
 
         SharedPreferences prefs = Preferences.getSharedPrefs(this);
         Preferences.clearShowGDriveFileMigrationPref(prefs);
+
+        for (ProviderType type: ProviderType.values()) {
+            ProviderFactory.getProvider(type, this).onActCreated(this);
+        }
     }
 
     /* (non-Javadoc)
@@ -228,6 +234,18 @@ public class MainActivity extends AppCompatActivity
             break;
         }
         }
+    }
+
+    @Override
+    public void addLifecycleObserver(@NonNull DefaultLifecycleObserver observer)
+    {
+        getLifecycle().addObserver(observer);
+    }
+
+    @Override
+    public void startNewAccountTask(@NonNull NewAccountTask<?> newTask)
+    {
+        newTask.startTask(this, this);
     }
 
     @Override
