@@ -748,14 +748,14 @@ public class MainActivity extends AppCompatActivity
             builder
             .setMessage(R.string.remove_account)
             .setPositiveButton(
-                    android.R.string.yes,
+                    android.R.string.ok,
                     (dialog, which) -> {
                         MainActivity act = (MainActivity)getActivity();
                         if (act != null) {
                             act.removeAccount(currAcct);
                         }
                     })
-            .setNegativeButton(android.R.string.no, null);
+            .setNegativeButton(android.R.string.cancel, null);
             return builder.create();
         }
     }
