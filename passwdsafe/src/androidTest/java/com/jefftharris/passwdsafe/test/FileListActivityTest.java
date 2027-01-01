@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
 import android.view.Gravity;
+import androidx.annotation.MenuRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
@@ -35,8 +36,10 @@ import com.jefftharris.passwdsafe.lib.ApiCompat;
 import com.jefftharris.passwdsafe.lib.DocumentsContractCompat;
 import com.jefftharris.passwdsafe.lib.DynamicPermissionMgr;
 import com.jefftharris.passwdsafe.lib.PasswdSafeUtil;
+import com.jefftharris.passwdsafe.test.util.FileListTestingRule;
 import com.jefftharris.passwdsafe.test.util.SetCheckedViewAction;
 import com.jefftharris.passwdsafe.test.util.TestModeRule;
+import com.jefftharris.passwdsafe.test.util.TestUtils;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -58,7 +61,6 @@ import static androidx.test.espresso.Espresso.closeSoftKeyboard;
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.contrib.DrawerActions.close;
@@ -133,6 +135,10 @@ public class FileListActivityTest
     @Rule(order=2)
     public TestModeRule itsTestMode = new TestModeRule();
 
+    @Rule(order=2)
+    public FileListTestingRule itsFileListTestingRule =
+            new FileListTestingRule();
+
     @Rule(order=3)
     public IntentsRule itsIntentsRule = new IntentsRule();
 
@@ -173,7 +179,7 @@ public class FileListActivityTest
     }
 
     @Test
-    public void testLegacyFileNav() throws InterruptedException
+    public void testLegacyFileNav()
     {
         if (!ApiCompat.supportsExternalFilesDirs()) {
             return;
@@ -189,13 +195,16 @@ public class FileListActivityTest
                 .check(matches(withText(LEGACY_DIR.getPath())));
         onView(withId(R.id.current_group_label))
                 .perform(click());
-        Thread.sleep(5000);
+        waitFragments();
+
         onView(withId(R.id.current_group_label))
                 .check(matches(withText(
                         Objects.requireNonNull(
                                 LEGACY_DIR.getParentFile()).getPath())));
         onView(withId(R.id.home))
                 .perform(click());
+        waitFragments();
+
         onView(withId(R.id.current_group_label))
                 .check(matches(withText(LEGACY_DIR.getPath())));
     }
@@ -291,12 +300,7 @@ public class FileListActivityTest
     @Test
     public void testAbout()
     {
-        onView(withId(R.id.drawer_layout))
-                .check(matches(isClosed(Gravity.START)))
-                .perform(open());
-
-        onView(withId(R.id.navigation_drawer))
-                .perform(navigateTo(R.id.menu_drawer_about));
+        navigateDrawerTo(R.id.menu_drawer_about);
 
         onView(withId(R.id.version))
                 .check(matches(withText(BuildConfig.VERSION_NAME + " (DEBUG)")));
@@ -322,21 +326,16 @@ public class FileListActivityTest
     /**
      * Set whether the legacy file chooser is used
      */
-    private static void setLegacyFileChooser(boolean showLegacy)
+    private void setLegacyFileChooser(boolean showLegacy)
     {
-        ensureDrawerClosed();
-
-        onView(withId(R.id.drawer_layout))
-                .check(matches(isClosed(Gravity.START)))
-                .perform(open());
-        onView(withId(R.id.navigation_drawer))
-                .perform(navigateTo(R.id.menu_drawer_preferences));
+        navigateDrawerTo(R.id.menu_drawer_preferences);
 
         onView(withId(R.id.recycler_view))
                 .perform(RecyclerViewActions.actionOnItem(
                         hasDescendant(allOf(withId(android.R.id.title),
                                             withText(R.string.files))),
                         click()));
+        waitFragments();
 
         if (ApiCompat.supportsExternalFilesDirs()) {
 
@@ -359,12 +358,7 @@ public class FileListActivityTest
         }
 
         // Ensure files, not a sync provider, is selected
-        onView(withId(R.id.drawer_layout))
-                .check(matches(isClosed(Gravity.START)))
-                .perform(open());
-
-        onView(withId(R.id.navigation_drawer))
-                .perform(navigateTo(R.id.menu_drawer_files));
+        navigateDrawerTo(R.id.menu_drawer_files);
     }
 
     /**
@@ -435,5 +429,35 @@ public class FileListActivityTest
         onView(withId(R.id.drawer_layout))
                 .perform(close())
                 .check(matches(isClosed(Gravity.START)));
+    }
+
+    /**
+     * Navigate to the given nav drawer menu id
+     */
+    private void navigateDrawerTo(@MenuRes int menuId)
+    {
+        ensureDrawerClosed();
+        onView(withId(R.id.drawer_layout))
+                .check(matches(isClosed(Gravity.START)))
+                .perform(open());
+        onView(withId(R.id.navigation_drawer)).perform(navigateTo(menuId));
+        waitFragments();
+    }
+
+    /**
+     * Enhanced press back functionality to wait for fragment updates
+     */
+    private void pressBack()
+    {
+        TestUtils.pressBack(itsActivityRule.getScenario());
+    }
+
+    /**
+     * Wait for any pending fragment transactions to complete on the current
+     * activity
+     */
+    private void waitFragments()
+    {
+        TestUtils.waitFragments(itsActivityRule.getScenario());
     }
 }

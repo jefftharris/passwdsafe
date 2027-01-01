@@ -518,6 +518,11 @@ public class PasswdSafeRecordBasicFragment
                                      int progress,
                                      boolean showSubset)
     {
+        Activity act = getActivity();
+        if (act == null) {
+            return;
+        }
+
         String password = null;
         boolean seekShown = true;
         boolean subsetShown = false;
@@ -571,7 +576,6 @@ public class PasswdSafeRecordBasicFragment
         if (subsetShown) {
             itsPasswordSubset.requestFocus();
         }
-        Activity act = requireActivity();
         GuiUtils.setKeyboardVisible(itsPasswordSubset, act, subsetShown);
         itsPassword.setText(
                 (password != null) ? password : itsHiddenPasswordStr);

@@ -19,6 +19,7 @@ import androidx.test.espresso.matcher.ViewMatchers;
 
 import com.jefftharris.passwdsafe.PasswdSafe;
 import com.jefftharris.passwdsafe.R;
+import com.jefftharris.passwdsafe.test.util.TestUtils;
 
 import org.hamcrest.Matcher;
 import org.jetbrains.annotations.Contract;
@@ -29,7 +30,6 @@ import java.util.concurrent.TimeUnit;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -61,15 +61,16 @@ class PasswdSafeTestUtils
     /**
      * Validate the UI for a new file.  The file is left in read-only mode.
      */
-    public static void validateOpenedEmptyFile(boolean newFile)
+    public static void validateOpenedEmptyFile(
+            @NonNull ActivityScenario<PasswdSafe> scenario, boolean newFile)
     {
         if (!newFile) {
-            validateMenus(false);
+            validateMenus(scenario, false);
             setWritable(true);
         }
-        validateMenus(true);
+        validateMenus(scenario, true);
         setWritable(false);
-        validateMenus(false);
+        validateMenus(scenario, false);
 
         onView(withId(R.id.content)).check(matches(isEnabled()));
         onView(allOf(withId(android.R.id.list),
@@ -129,7 +130,8 @@ class PasswdSafeTestUtils
     /**
      * Validate the menus of an open file
      */
-    private static void validateMenus(boolean writable)
+    private static void validateMenus(
+            @NonNull ActivityScenario<PasswdSafe> scenario, boolean writable)
     {
         // Validate nav drawer
         onView(withId(R.id.drawer_layout))
@@ -173,7 +175,7 @@ class PasswdSafeTestUtils
                     .check(matches(isEnabled()));
             onView(withText(R.string.close_file))
                     .check(matches(isEnabled()));
-            pressBack();
+            TestUtils.pressBack(scenario);
         } else {
             onView(withId(R.id.menu_close))
                     .check(matches(isEnabled()));
@@ -185,7 +187,7 @@ class PasswdSafeTestUtils
                     .check(matches(isEnabled()));
             onView(withText(R.string.sort))
                     .check(matches(isEnabled()));
-            pressBack();
+            TestUtils.pressBack(scenario);
         }
     }
 

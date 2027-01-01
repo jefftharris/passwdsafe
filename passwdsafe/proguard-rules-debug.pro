@@ -41,6 +41,8 @@
 # Needed for tests which use Kotlin
 #
 -keep public class kotlin.LazyKt { *; }
+-keep public class kotlin.coroutines.intrinsics.IntrinsicsKt { *; }
+-keep public class kotlinx.coroutines.CancellableContinuation { *; }
 
 #
 # PasswdSafe items needed for testing

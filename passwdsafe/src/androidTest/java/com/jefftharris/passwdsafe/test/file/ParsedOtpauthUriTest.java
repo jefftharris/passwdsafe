@@ -313,7 +313,7 @@ public final class ParsedOtpauthUriTest
             label.append(issuer).append(":");
         }
         label.append(account);
-        if (!label.isEmpty()) {
+        if (label.length() != 0) {
             label.insert(0, "/");
         }
 

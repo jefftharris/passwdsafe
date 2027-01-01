@@ -12,6 +12,9 @@ import android.view.View;
 import android.widget.Adapter;
 import android.widget.AdapterView;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.matcher.BoundedMatcher;
 
 import com.google.android.material.textfield.TextInputLayout;
@@ -123,5 +126,29 @@ public class TestUtils
     {
         onView(withId(buttonId))
                 .perform(closeSoftKeyboard(), scrollTo(), click());
+    }
+
+    /**
+     * Enhanced press back functionality to wait for fragment updates
+     */
+    public static void pressBack(
+            @NonNull ActivityScenario<? extends AppCompatActivity> scenario)
+    {
+        Espresso.pressBack();
+        waitFragments(scenario);
+    }
+
+    /**
+     * Wait for any pending fragment transactions to complete on the current
+     * activity
+     */
+    public static void waitFragments(
+            @NonNull ActivityScenario<? extends AppCompatActivity> scenario)
+    {
+        Espresso.onIdle();
+        scenario.onActivity(
+                activity -> activity.getSupportFragmentManager()
+                                    .executePendingTransactions());
+        Espresso.onIdle();
     }
 }
