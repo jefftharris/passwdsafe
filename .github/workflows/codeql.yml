@@ -56,7 +56,7 @@ jobs:
       uses: actions/setup-java@v6
       with:
         distribution: 'temurin'
-        java-version: '17'
+        java-version: '25'
 
     # Build native code for C++
     - name: C++ Build
